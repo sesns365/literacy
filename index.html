@@ -1,0 +1,52 @@
+<!doctype html><html lang="zh-Hant-TW"><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>識字語詞研究所</title>
+<style>
+*{box-sizing:border-box}body{background:#f5f6f0;color:#153e3b;font:18px system-ui;margin:0}main{max-width:860px;margin:auto;padding:20px}h1{font-size:clamp(26px,5vw,38px);margin:8px 0 20px}small{font-weight:700;color:#387668}section{background:white;border:1px solid #d7e1db;padding:clamp(12px,3vw,26px);border-radius:24px;text-align:center;margin:14px auto;box-shadow:0 5px 14px #243f3210}button,select{font:inherit;font-weight:650;border:1px solid #bad3c9;background:#fff;color:#164d45;min-height:46px;padding:8px 13px;border-radius:14px;cursor:pointer;max-width:100%}button:hover,button:focus-visible{outline:3px solid #e2a434}.row{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap}.go,.on{background:#136858;color:white}.no{background:#ffe4da;color:#882a13}#prompt{font-size:clamp(21px,4vw,31px);line-height:1.6;margin:18px auto}#opts button{font-size:36px;min-width:64px}#feedback{min-height:34px;margin:10px auto;font-weight:bold}#paper{position:relative;width:min(64vw,280px);aspect-ratio:1;background:linear-gradient(transparent 49.7%,#e5bfad 50%,transparent 50.3%),linear-gradient(90deg,transparent 49.7%,#e5bfad 50%,transparent 50.3%),#fffdf8;border:2px solid #d3906e;margin:14px auto;touch-action:none}canvas,#demo{position:absolute;inset:0;width:100%;height:100%}canvas{touch-action:none}footer{text-align:center;font-size:15px;color:#42615b}#record{margin:15px 0;line-height:1.8}#words{margin:12px 0}#words button{padding:4px 10px;font-size:23px}progress{accent-color:#117263;max-width:45%}button:disabled{opacity:.5;cursor:default} [hidden]{display:none!important}
+</style><main><small>特工 365　／　自由練習</small><h1>識字語詞研究所</h1>
+<div class=row><select id=pub aria-label=版本><option value=nanyi>南一</option><option value=kangxuan>康軒</option><option value=hanlin>翰林</option></select><select id=grade aria-label=年級></select><select id=term aria-label=學期><option value=a>上學期</option><option value=b>下學期</option></select><select id=lesson aria-label=課次></select></div>
+<section><div id=modes class=row></div><div id=words class=row></div><div class=row><span id=count></span><progress id=bar></progress></div><div id=prompt></div><div class=row id=opts></div><div id=feedback aria-live=polite></div>
+<div class=row><button id=say>聽語詞</button><button id=prev>上一題</button><button class=go id=next>下一題</button></div>
+<div id=paper><div id=demo></div><canvas width=600 height=600 aria-label=田字格手寫區></canvas></div>
+<div class=row><button id=play>筆順示範</button><button id=trace>描紅</button><button id=quiz>逐筆練習</button><button id=clear>清空重寫</button></div>
+<div id=record></div><button id=reset>重新練習本課</button></section><footer>進度只存在這個瀏覽器。清除瀏覽資料後，紀錄也會移除。</footer></main>
+<script src="data.js"></script>
+<script>
+const writing=false,$=id=>document.getElementById(id),pick=(name,items)=>$(name).replaceChildren(...items.map(([k,v])=>new Option(v,k))),prefix='se365.local.'+(writing?'write':'read')+'.'
+let memory={};try{memory=JSON.parse(localStorage.getItem(prefix)||'{}')}catch{}
+function save(){memory.last=[$('pub').value,$('grade').value,$('term').value,$('lesson').value];try{localStorage.setItem(prefix,JSON.stringify(memory))}catch{$('record').textContent='此瀏覽器無法儲存進度。'}}
+pick('grade',[...'一二三四五六'].map((c,i)=>[i+1,c+'年級']))
+let mode=writing?'習寫':'前測',list,i=0,key,rec,writer,answered=false,pen=false
+const ctx=$('paper').querySelector('canvas').getContext('2d'),canvas=ctx.canvas
+function button(p,t,fn,cls=''){let b=document.createElement('button');b.textContent=t;b.onclick=fn;b.className=cls;$(p).append(b);return b}
+function books(restore=false){let b=$('pub').value+'-'+$('grade').value+$('term').value;pick('lesson',lessons.flatMap((l,j)=>l.bookId===b?[[j,l.number+'．'+l.title]]:[]));if(restore&&memory.last)$('lesson').value=memory.last[3];start()}
+function start(){let l=lessons[+$('lesson').value];list=l.entries;key=l.bookId+'.'+l.number;rec=memory[key]??={};i=rec[mode]?.pos||0;show()}
+function status(){let scores=Object.entries(rec).map(([k,r])=>writing?'已練習 '+Object.keys(r.a).length+'／'+list.length+' 題':k+'　答對 '+Object.values(r.a).filter(Boolean).length+'／已答 '+Object.keys(r.a).length+' 題');$('record').textContent=scores.join('　｜　')}
+function clearInk(){ctx.clearRect(0,0,600,600);pen=false}
+function paper(){clearInk();$('demo').replaceChildren();canvas.hidden=false;writer=null}
+function show(){
+ let w=list[i],r=rec[mode]??={a:{}};r.pos=i;save();paper();answered=i in r.a
+ $('modes').replaceChildren();$('words').replaceChildren();$('opts').replaceChildren();$('feedback').textContent=''
+ if(!writing)for(let m of ['前測','練習','後測'])button('modes',m,()=>{mode=m;start()},m===mode?'on':'')
+ if(writing)list.forEach((v,j)=>button('words',v.char,()=>{i=j;show()},i===j?'on':''))
+ $('count').textContent=(i+1)+'／'+list.length;$('bar').max=list.length;$('bar').value=i+1
+ $('prev').disabled=!i;$('next').textContent=i===list.length-1?'完成本課':'下一題'
+ $('prompt').textContent=writing?w.word+'　'+w.pinyin:w.word.slice(0,w.targetIdx)+'（'+w.pinyin.split(/\s+/)[w.targetIdx]+'）'+w.word.slice(w.targetIdx+1)
+ if(!writing){
+ let pool=[...new Set(list.map(x=>x.char).concat(['天','人','大','小','木']))].filter(c=>c!==w.char).sort(()=>Math.random()-.5).slice(0,3)
+ for(const c of [...pool,w.char].sort(()=>Math.random()-.5)){let b=button('opts',c,()=>{if(!answered){r.a[i]=c===w.char;answered=true;status();save()}b.className=c===w.char?'on':'no';$('feedback').textContent=c===w.char?'答對了！ '+w.word:'再聽一次，試試其他字。';if(c===w.char) for(let x of $('opts').children)x.disabled=true})}
+ if(answered)$('feedback').textContent='已作答，第一次的成績已保留。'
+ }
+ status()
+}
+function mark(){if(writing){rec[mode].a[i]=true;save();status()}}
+$('next').onclick=()=>{if(!writing&&!answered){$('feedback').textContent='請先選一個字。';return}if(i<list.length-1){i++;show()}else $('feedback').textContent='已到最後一題，請查看下方紀錄。'}
+$('prev').onclick=()=>{if(i){i--;show()}}
+$('say').onclick=()=>{if(!window.speechSynthesis){$('feedback').textContent='此瀏覽器不支援語音。';return}speechSynthesis.cancel();let u=new SpeechSynthesisUtterance(list[i].word);u.lang='zh-TW';u.rate=.8;speechSynthesis.speak(u)}
+$('reset').onclick=()=>{if(confirm('只重設本課的「'+mode+'」紀錄？')){delete rec[mode];start()}}
+$('clear').onclick=paper
+for(let n of ['play','trace','quiz']){$(n).hidden=!writing;$(n).onclick=()=>{paper();let c=list[i].char;canvas.hidden=n!=='trace';writer=HanziWriter.create('demo',c,{width:$('demo').clientWidth,height:$('demo').clientHeight,padding:12,showCharacter:false,showOutline:true,outlineColor:'#efc8b5',strokeColor:'#146658',charDataLoader:(c,ok)=>ok(strokes[c])});if(n==='play')writer.animateCharacter();if(n==='quiz')writer.quiz({onComplete:()=>{mark();$('feedback').textContent='筆順完成！'}})}}
+function xy(e){let b=canvas.getBoundingClientRect();return [(e.clientX-b.left)*600/b.width,(e.clientY-b.top)*600/b.height]}
+canvas.onpointerdown=e=>{pen=true;canvas.setPointerCapture(e.pointerId);ctx.beginPath();ctx.lineWidth=13;ctx.lineCap='round';ctx.strokeStyle='#183e52';ctx.moveTo(...xy(e))}
+canvas.onpointermove=e=>{if(pen){ctx.lineTo(...xy(e));ctx.stroke()}}
+canvas.onpointerup=()=>{if(pen)mark();pen=false};canvas.onpointercancel=()=>pen=false
+;['pub','grade','term'].forEach((id,j)=>{if(memory.last)$(id).value=memory.last[j];$(id).onchange=()=>books()});$('lesson').onchange=start;books(true)
+</script></html>
